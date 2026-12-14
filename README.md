@@ -2,7 +2,7 @@
 
 My player for the *Sweepstone* competition, the project work of the Computational Intelligence course (Politecnico di Torino, 2026/27).
 
-- Author: Mohammadreza Mousazadeh (s356746)
+- Author: Mohammadreza Mousazadehzarajabad (s356746)
 - Player name: `Huma`
 
 ## The game in short
