@@ -3,25 +3,35 @@
 
 import sweepstone
 
+from huma.engine import Rules, mask_of
+
 
 class Player(sweepstone.Player):
     NAME = "Huma"
-    AUTHOR = "Mohammadreza Mousazadeh"
+    AUTHOR = "Mohammadreza Mousazadehzarajabad"
     POLITO_ID = "s356746"
 
     def __init__(self) -> None:
         super().__init__()
+        self.rules: Rules | None = None
 
     def game_start(self, status: sweepstone.Status) -> None:
-        pass
+        self.rules = Rules(status.deck)
 
     def play(self, status: sweepstone.Status) -> int:
+        # A new deck, or `game_start` was missed: build the rules now
+        if self.rules is None or len(status.deck) != len(self.rules.values) - 1:
+            self.rules = Rules(status.deck)
+        rules = self.rules
+        table = mask_of(status.table)
+
         def score(card: int) -> float:
-            captured = sweepstone.determine_capture(status.table, card)
-            if captured:
-                return sum(status.deck[c] for c in captured)
+            new_table, points = rules.play(table, card)
+            if not (new_table >> card) & 1:
+                # The card is not on the table any more: it captured
+                return points
             # The card stays on the table, where the opponent may take it
-            value = status.deck[card]
+            value = rules.values[card]
             return -0.5 * value if value > 0 else 0.0
 
         # `max` keeps the first of equal cards: the smallest one

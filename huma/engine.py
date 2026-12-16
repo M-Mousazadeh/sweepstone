@@ -1,4 +1,4 @@
-"""The rules of Sweepstone, rewritten on bitmasks for speed.git
+"""The rules of Sweepstone, rewritten on bitmasks for speed.
 """
 
 __all__ = ["Rules", "cards_of", "mask_of"]
@@ -25,20 +25,25 @@ def cards_of(mask: int) -> list[int]:
 
 
 class Rules:
-    """Plays cards on a table.
+    """Plays cards on a table and remembers the results.
 
     Parameters
     ----------
     deck : dict[int, int]
         The value of each card, as in `sweepstone.Status.deck`.
+    cache_size : int
+        The most results kept; past it, the cache is emptied.
     """
 
-    def __init__(self, deck: dict[int, int]) -> None:
+    def __init__(self, deck: dict[int, int], cache_size: int = 400_000) -> None:
         top = max(deck)
         self.values = [0] * (top + 1)
         for card, value in deck.items():
             self.values[card] = value
         self.all_cards = mask_of(deck)
+        self._shift = top.bit_length()
+        self._cache: dict[int, tuple[int, int]] = {}
+        self._cache_size = cache_size
 
     def play(self, table: int, card: int) -> tuple[int, int]:
         """Plays `card` on `table`: returns the new table and the points won.
@@ -47,11 +52,25 @@ class Rules:
         are 0. A capture can be worth less than 0, because primes are.
         """
 
-        taken = self.capture(table, card)
-        if not taken:
-            return table | (1 << card), 0
-        points = self.values[card] + sum(self.values[c] for c in cards_of(taken))
-        return table & ~taken, points
+        key = (table << self._shift) | card
+        result = self._cache.get(key)
+        if result is None:
+            taken = self.capture(table, card)
+            if taken:
+                values = self.values
+                points = values[card]
+                rest = taken
+                while rest:
+                    low = rest & -rest
+                    points += values[low.bit_length() - 1]
+                    rest ^= low
+                result = (table & ~taken, points)
+            else:
+                result = (table | (1 << card), 0)
+            if len(self._cache) >= self._cache_size:
+                self._cache.clear()
+            self._cache[key] = result
+        return result
 
     def capture(self, table: int, card: int) -> int:
         """Returns the mask of the table cards that `card` takes (0 if none)."""
@@ -73,6 +92,30 @@ class Rules:
             if found:
                 return found
         return 0
+
+    def gain(self, table: int, card: int) -> int:
+        """The points that `card` wins when played on `table`."""
+
+        return self.play(table, card)[1]
+
+    def replay(self, history: list[int]) -> tuple[int, int, int]:
+        """Replays a game from its start.
+
+        Returns the table and the points of the player who moved first and
+        of the other one.
+        """
+
+        table = 0
+        points = [0, 0]
+        for ply, card in enumerate(history):
+            table, won = self.play(table, card)
+            points[ply % 2] += won
+        return table, points[0], points[1]
+
+    def clear(self) -> None:
+        """Forgets the results computed so far."""
+
+        self._cache.clear()
 
 
 def _first_subset(
