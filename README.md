@@ -12,3 +12,18 @@ Each player gets the same number of cards from a deck numbered 1 to C; the other
 ## Layout
 
 The competition loads the `Player` class from `player.py`. The rest of the code and the tools used for the experiments will be added next to it as the work goes on.
+
+
+## Running
+
+From `computational-intelligence/2026-27/project-work`, with this repository in `submissions/M-Mousazadeh`:
+
+```sh
+uv sync
+uv run pytest submissions/M-Mousazadeh/tests
+uv run sweepstone-cup.py qualify
+uv run python submissions/M-Mousazadeh/tools/arena.py --player submissions/M-Mousazadeh \
+    --opponent submissions/avid-accumulator --deals 20
+```
+
+`tools/arena.py` plays each deal twice, each player moving first once, and prints the points of both sides; `--out results.json` saves all the games.
