@@ -26,11 +26,22 @@ class Params:
     infer_temp: float = 6.0
     infer_cap: float = 2.5
 
-    # A card that captures nothing is ranked by minus this fraction of its value.
+    # Move ordering at the inner nodes of the search: a card that captures
+    # nothing is ranked by minus this fraction of its value.
     my_dump: float = 0.5
-    # Opponent cards kept when predicting its move.
+    # Moves of the player searched at the inner nodes, and opponent cards
+    # kept at each chance node.
+    width: int = 6
     chance_width: int = 6
     chance_cover: float = 0.92
+
+    # Evaluation beyond the horizon: a share of the best capture the side to
+    # move has available.
+    leaf_mine: float = 0.4
+    leaf_theirs: float = 0.6
+
+    # Seconds spent on a move: well below the 2 s limit, on a slower machine.
+    time_budget: float = 0.8
 
     def update(self, values: dict) -> "Params":
         """Returns a copy with some values changed."""
