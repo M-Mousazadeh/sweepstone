@@ -1,4 +1,4 @@
-"""The search of the player: expectimax, with the opponent's turns as chance nodes."""
+"""The searches of the player: expectimax (hidden hand) and max^n (known hand)."""
 
 import time
 
@@ -6,7 +6,7 @@ from .belief import Belief, move_score, opponent_moves
 from .engine import Rules, cards_of
 from .params import Params
 
-__all__ = ["ChanceSearch", "Timeout"]
+__all__ = ["ChanceSearch", "KnownSearch", "Timeout"]
 
 type Gains = tuple[float, float]  # (player's points, opponent's points)
 
@@ -155,6 +155,69 @@ class ChanceSearch(_Base):
         self._predictions[key] = result
         return result
 
+class KnownSearch(_Base):
+    """Depth-limited max^n search when both hands are known."""
+
+    def root(
+        self, table: int, hand: int, opponent: int, max_depth: int
+    ) -> tuple[dict[int, Gains], int]:
+        """Searches deeper and deeper; returns the gains of each card and the depth."""
+
+        remaining = hand.bit_count() + opponent.bit_count()
+        best: dict[int, Gains] = {}
+        reached = 0
+        for depth in range(1, min(max_depth, remaining) + 1):
+            self.memo = {}
+            exact = depth >= remaining or remaining <= self.p.exact_plies
+            if exact:
+                depth = remaining
+            width = None if exact else self.p.width
+            try:
+                result = {}
+                for card, new_table, points in self._ordered(table, hand, None):
+                    gains = self._node(
+                        new_table, (hand & ~(1 << card), opponent), 1, depth - 1, width
+                    )
+                    result[card] = (points + gains[0], gains[1])
+            except Timeout:
+                break
+            best, reached = result, depth
+            if exact:
+                break
+        return best, reached
+
+    def _node(
+        self, table: int, hands: tuple[int, int], side: int, depth: int, width: int | None
+    ) -> Gains:
+        hand = hands[side]
+        if not hand:
+            return 0.0, 0.0
+        if depth == 0:
+            best = self._best_capture(table, hand)
+            if side == 0:
+                return self.p.leaf_mine * best, 0.0
+            return 0.0, self.p.leaf_theirs * best
+        key = (table, hands, side, depth)
+        if (cached := self.memo.get(key)) is not None:
+            return cached
+        self._check_time()
+        weight = self.p.w_opponent if side == 0 else self.p.known_w_opponent
+        other = 1 - side
+        best: Gains = (0.0, 0.0)
+        best_utility = float("-inf")
+        for card, new_table, points in self._ordered(table, hand, width):
+            if side == 0:
+                next_hands = (hand & ~(1 << card), hands[1])
+            else:
+                next_hands = (hands[0], hand & ~(1 << card))
+            gains = self._node(new_table, next_hands, other, depth - 1, width)
+            own = gains[side] + points
+            utility = own - weight * gains[other]
+            if utility > best_utility:
+                best_utility = utility
+                best = (own, gains[other]) if side == 0 else (gains[other], own)
+        self.memo[key] = best
+        return best
 
 def greedy_lookahead(rules: Rules, params: Params, table: int, hand: int) -> int:
     """A quick answer, used before any search completes: the best capture.

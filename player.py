@@ -8,8 +8,7 @@ import sweepstone
 from huma.belief import Belief
 from huma.engine import Rules, mask_of
 from huma.params import Params
-from huma.search import ChanceSearch, greedy_lookahead
-
+from huma.search import ChanceSearch, KnownSearch, greedy_lookahead
 
 class Player(sweepstone.Player):
     NAME = "Huma"
@@ -70,8 +69,12 @@ class Player(sweepstone.Player):
 
         remaining = len(status.hand) + opp_size
         try:
-            search = ChanceSearch(rules, p, self.belief, deadline)
-            gains, self.last_depth = search.root(table, hand, pool, opp_size, remaining)
+            if pool.bit_count() == opp_size:
+                search = KnownSearch(rules, p, deadline)
+                gains, self.last_depth = search.root(table, hand, pool, remaining)
+            else:
+                search = ChanceSearch(rules, p, self.belief, deadline)
+                gains, self.last_depth = search.root(table, hand, pool, opp_size, remaining)
         except Exception:
             # A bug must not lose the game: play the safe answer
             return choice

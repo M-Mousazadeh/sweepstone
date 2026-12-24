@@ -39,7 +39,12 @@ class Params:
     # move has available.
     leaf_mine: float = 0.4
     leaf_theirs: float = 0.6
-
+    # Perfect information: when the opponent's hand is known, its utility is
+    # assumed to be its points minus this fraction of the player's.
+    known_w_opponent: float = 0.5
+    # When at most this many cards are left in the two hands, the game is
+    # searched to the end.
+    exact_plies: int = 10
     # Seconds spent on a move: well below the 2 s limit, on a slower machine.
     time_budget: float = 0.8
 
